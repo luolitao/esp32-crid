@@ -22,14 +22,9 @@ jobs:
       with:
         submodules: 'recursive'
 
-    - name: Set up Python
-      uses: actions/setup-python@v6
-      with:
-        python-version: '3.9'
-
-    - name: Install dependencies
-      run: |
-        pip install setuptools wheel
+    # 说明：以前这里固定 Python 3.9 并 pip 安装 setuptools，runner 镜像升级到
+    #       Ubuntu 26.04 后不再提供 3.9；而 esp-idf-ci-action 本身在 Docker 里
+    #       自带完整工具链，这两步已无必要，直接删掉。
 
     - name: ESP-IDF Build
       uses: espressif/esp-idf-ci-action@v1
