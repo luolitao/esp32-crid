@@ -1,7 +1,7 @@
 [project]
 name = "tools"
 version = "0.1.0"
-description = "Add your description here"
+description = "ESP32 C-RID 上位机工具集（串口监视、OTA、国标报文解析）"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
