@@ -1,0 +1,14 @@
+# ESP32-C3 默认配置（4MB Flash）
+# 说明：ESP32-C3 模组常见为 4MB Flash；C3 的 USB-C 口是 USB Serial/JTAG，
+#       因此控制台（调试/日志输出）走 USB Serial/JTAG，UART1 留作数据口。
+
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+
+# 控制台输出走 USB Serial/JTAG（插 USB-C 即可看到日志）
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# 使用带 OTA 双分区的自定义分区表（适配 4MB Flash）
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partition_table/partition_c3_4MB.csv"

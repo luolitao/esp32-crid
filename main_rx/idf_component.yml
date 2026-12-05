@@ -1,4 +1,7 @@
 dependencies:
   espressif/cjson: "^1.7.19"
+  # esp_tinyusb 只支持带 USB-OTG 的芯片（S2/S3/P4），ESP32-C3 等目标不拉取该组件
   espressif/esp_tinyusb:
     version: "^2.0.1~1"
+    rules:
+      - if: "target in [esp32s2, esp32s3, esp32p4]"

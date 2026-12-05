@@ -38,9 +38,10 @@
 /* ================================================================
  * UART 数据端口配置
  *
- * 硬件连接：ESP32-S3 UART1
- *   - TX: GPIO17
- *   - RX: GPIO18 (不使用)
+ * 硬件连接：UART1
+ *   - ESP32-S3 等：TX=GPIO17, RX=GPIO18 (不使用)
+ *   - ESP32-C3   ：TX=GPIO4 , RX=GPIO5  (不使用)
+ *     （C3 的 GPIO12~17 被 SPI Flash 占用，GPIO18/19 是 USB D-/D+，均不可用）
  *   - 波特率: 115200
  *
  * 此端口仅输出 UAV 解析数据（uav_discovery / uav_update / uav_status
@@ -50,8 +51,13 @@
  * ================================================================ */
 
 #define UART_DATA_PORT_NUM      UART_NUM_1
+#if CONFIG_IDF_TARGET_ESP32C3 || CONFIG_IDF_TARGET_ESP32C6
+#define UART_DATA_TX_PIN        4
+#define UART_DATA_RX_PIN        5
+#else
 #define UART_DATA_TX_PIN        17
 #define UART_DATA_RX_PIN        18
+#endif
 #define UART_DATA_BAUD_RATE     115200
 #define UART_DATA_BUF_SIZE      1024
 

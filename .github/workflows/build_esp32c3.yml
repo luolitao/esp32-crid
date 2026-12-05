@@ -1,0 +1,50 @@
+name: Build ESP32-C3 Firmware
+
+# 说明：ESP32-C3 固件的独立构建流程。
+# - 手动触发（Actions → Run workflow）即可产出可烧录固件
+# - 打 v* 标签时自动构建并上传到 Release
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-c3:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build scanner firmware (esp32c3)
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.0.1
+          target: esp32c3
+          path: '.'
+          command: 'idf.py -DMAIN_DIR=main_rx -DSDKCONFIG_DEFAULTS=$PWD/sdkconfig.defaults.esp32c3 build && idf.py merge-bin -o crid-c3-full.bin'
+
+      - name: Show firmware sizes
+        run: |
+          ls -lh build/*.bin build/bootloader/*.bin build/partition_table/*.bin
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32c3-firmware
+          path: |
+            build/*.bin
+            build/bootloader/*.bin
+            build/partition_table/*.bin
+
+      - name: Attach firmware to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/*.bin
+            build/bootloader/*.bin
+            build/partition_table/*.bin
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

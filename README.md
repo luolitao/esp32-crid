@@ -91,6 +91,31 @@ idf.py flash monitor
 
 ```
 
+### 3. 编译为 ESP32-C3 接收器 (Scanner)
+
+ESP32-C3 使用单独的默认配置与分区表（4MB Flash）：
+
+```bash
+# 首次编译前清掉旧 sdkconfig，让 C3 默认配置生效
+rm -f sdkconfig
+idf.py -DMAIN_DIR=main_rx -DSDKCONFIG_DEFAULTS="$PWD/sdkconfig.defaults.esp32c3" set-target esp32c3
+
+idf.py build
+idf.py -p <PORT> flash monitor
+```
+
+C3 版本的硬件与配置差异：
+
+| 项目 | ESP32-S3（默认） | ESP32-C3 |
+| --- | --- | --- |
+| 数据口 TX | GPIO17 | **GPIO4**（RX 预留 GPIO5） |
+| 调试/日志口 | USB CDC | **USB Serial/JTAG**（插 USB-C 即可） |
+| Flash | 8MB | 4MB |
+| 分区表 | `factory` 1MB | `ota_0` / `ota_1` 各 1792KB |
+| USB NCM 网卡 | 支持（TinyUSB） | 不支持（C3 无 USB-OTG，已自动关闭） |
+
+> 也可以在 Actions 中手动运行 `Build ESP32-C3 Firmware` 工作流，直接下载合并好的固件（`crid-c3-full.bin`，烧录地址 `0x0`）。
+
 ---
 
 ## 📊 数据输出与事件系统
