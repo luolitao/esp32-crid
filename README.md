@@ -45,33 +45,45 @@
 ## 📂 项目结构
 
 ```text
-├── main_rx/                      # 接收器（Scanner）组件
-│   ├── crid_scan_main.c          # 主入口：初始化并启动 sniffer / parser / monitor 任务
-│   ├── crid_sniffer.c/h          # Wi-Fi 混杂模式（Sniffer）抓包，含 ISR 安全队列
-│   ├── crid_parser.c/h           # 基于 opendroneid 官方库的解码核心（支持 ASTM / 国标）
-│   ├── crid_tracker.c/h          # 无人机追踪表（线程安全、动态超时清理）
-│   ├── crid_display.c/h          # 终端精简输出控制
-│   ├── crid_json.c/h              # JSON 格式化输出模块
-│   └── crid_rx_types.h           # 接收端通用类型定义与配置常量
-├── main_tx/                      # 发射器（Simulator）组件
-│   ├── crid-sim.c                # 主入口
-│   ├── crid_wifi.c/h             # 原始 Beacon 帧构筑与无线发送
-│   ├── crid_messages.c/h         # 消息编码（Message Counter + Packed）
-│   ├── crid_config.c/h           # 轨迹/速度/ID 等仿真参数配置管理
-│   └── crid_patrol.c/h           # 巡游路径模拟算法
-├── components/opendroneid/       # OpenDroneID 官方解码核心库
-├── tools/                        # 上位机工具
-│   └── json_monitor.py           # 串口 JSON 监视器（支持实时数据流展示与退出摘要）
-├── CMakeLists.txt                # 顶层构建文件（通过 MAIN_DIR 参数切换模式）
-└── sdkconfig.defaults            # 默认宏定义与配置覆盖
-
+├── main_rx/                      # 接收器（Scanner）：嗅探 + 解析 + Web/OTA
+│   ├── app_main.c                # 主入口与任务编排
+│   ├── crid_sniffer.c/h          # 混杂模式抓包，ISR 安全队列
+│   ├── crid_parser_*.c           # 解码：ASTM F3411 / GB 46750 / GB 42590
+│   ├── crid_tracker.c/h          # 无人机追踪表（线程安全、超时清理）
+│   ├── crid_json.c/h             # JSON 输出
+│   ├── crid_display.c/h          # 串口精简输出
+│   ├── crid_web*.c/h             # Web 界面与 REST API
+│   ├── crid_ota*.c/h             # OTA 升级
+│   ├── crid_usb_net.c/h          # USB NCM 网卡（仅 S2/S3/P4 参与编译）
+│   └── crid_enum_names.h         # 枚举名映射（X-Macro）
+├── main_tx/                      # 发射器（Simulator）
+├── main_p4/                      # ESP32-P4 显示端：读 C6 送来的 JSON 流
+├── components/opendroneid/       # OpenDroneID 官方解码库
+├── partition_table/              # 分区表（默认 / C3-C6 共用 4MB 两套）
+├── docs/                         # 详细文档，索引见 docs/README.md
+├── tools/                        # 上位机脚本，说明见 tools/README.md
+├── .github/workflows/            # CI：C3 / C6 / P4 / 旧通用流程（手动）
+├── sdkconfig.defaults            # 通用配置
+├── sdkconfig.defaults.esp32c3    # C3 专用配置
+├── sdkconfig.defaults.esp32c6    # C6 专用配置
+└── CMakeLists.txt                # 顶层构建，用 -DMAIN_DIR 选组件目录
 ```
 
 ---
 
 ## 📦 编译与烧录
 
-确保本地已配置好 **ESP-IDF v6.0.1** 环境。通过在构建时传入 `-DMAIN_DIR` 参数来切换功能模块。
+先看这张表确认你要编哪个：
+
+| 目标 | 组件目录 | 配置文件 | 典型用途 | CI 工作流 |
+| --- | --- | --- | --- | --- |
+| ESP32-S3 | `main_rx` | `sdkconfig.defaults` | 主力接收器（8MB 板） | `ESP32 Build and Release (legacy)`（手动） |
+| ESP32-C3 | `main_rx` | `sdkconfig.defaults.esp32c3` | 4MB 精简接收器 | `Build ESP32-C3 Firmware` |
+| ESP32-C6 | `main_rx` | `sdkconfig.defaults.esp32c6` | P4 板载 C6 做嗅探 | `Build ESP32-C6 Firmware`（手动） |
+| ESP32-P4 | `main_p4` | — | 读 C6 的 JSON 数据流 | `Build ESP32-P4 Host Firmware`（手动） |
+| 任意 | `main_tx` | — | 模拟发射端 | — |
+
+下面各节默认本地已配好 **ESP-IDF v6.0.1** 环境。切换目标靠两个参数：`set-target` 选芯片，`-DMAIN_DIR` 选组件目录。
 
 ### 1. 编译为接收器 (Scanner)
 
@@ -241,7 +253,7 @@ idf.py -p <PORT> flash monitor
 
 ---
 
-## 🖥️ 上位机监视器 (`json_monitor.py`)
+## 🖥️ 上位机监视器 (`tools/esp32monitor.py`)
 
 位于 `tools/` 目录下的 Python 脚本可以实时捕获串口 JSON 流并分类呈现。
 
@@ -252,10 +264,10 @@ idf.py -p <PORT> flash monitor
 pip install pyserial
 
 # 自动检测串口，默认仅显示 UAV 核心动态数据
-python3 tools/json_monitor.py
+python3 tools/esp32monitor.py
 
 # 指定物理串口并以“静态消息去重模式”运行（适合记录空中无人机注册身份）
-python3 tools/json_monitor.py -p /dev/tty.usbserial-A5069RR4 -m static
+python3 tools/esp32monitor.py -p /dev/tty.usbserial-A5069RR4 -m static
 
 ```
 
