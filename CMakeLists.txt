@@ -7,6 +7,7 @@ cmake_minimum_required(VERSION 3.16)
 # 通过 MAIN_DIR 变量选择构建目标：
 #   - main_rx: 接收解析程序 (C-RID Scanner)
 #   - main_tx: 模拟发送程序 (C-RID Transmitter)
+#   - main_p4: ESP32-P4 显示端（读取 C6 扫描端输出的 JSON 行）
 #
 # 用法:
 #   idf.py set-target esp32 -DMAIN_DIR=main_rx
