@@ -6,9 +6,6 @@ name: Build ESP32-C6 Firmware
 
 on:
   workflow_dispatch:
-  # 临时：分支开发期直接触发构建，合并到 main 前会去掉
-  push:
-    branches: [ feat/p4-c6-bridge ]
 
 jobs:
   build-c6:
