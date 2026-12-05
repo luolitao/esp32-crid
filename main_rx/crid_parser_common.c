@@ -90,7 +90,11 @@ void crid_parser_extract_layered(uav_track_t *uav) {
         if (gb->has_unique_id) {
             uav->basic_id.valid = true;
             uav->basic_id.id_type = ODID_IDTYPE_SERIAL_NUMBER;
-            uav->basic_id.ua_type = gb->has_ua_category ? gb->ua_category : ODID_UATYPE_HELICOPTER_OR_MULTIROTOR;
+            /* [修正] GB 46750 数据项 004 是「分类」(微型/轻型/小型/中型/大型)，
+             * 与 ASTM 的 UA Type (固定翼/多旋翼…) 不是同一个枚举，不能直接赋值，
+             * 否则会出现「轻型机」被显示成 aeroplane(固定翼) 的问题。
+             * 机型分类请读 gb->ua_category / JSON 的 basic_id.ua_category。 */
+            uav->basic_id.ua_type = ODID_UATYPE_NONE;
 
             // [关键修复] 字符串安全净化：剔除 \x01 等不可见控制字符，确保 JSON 输出干净
             char *dst = uav->basic_id.uas_id;

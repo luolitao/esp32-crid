@@ -37,6 +37,8 @@ void crid_display_uav_status(const uav_track_t *uav);
 const char *crid_display_transport_name(uint8_t t);
 const char *crid_display_protocol_name(uint8_t p);
 const char *crid_display_ua_type_name(uint8_t t);
+const char *crid_display_id_type_name(uint8_t t);
+const char *crid_display_gb_ua_category_name(uint8_t c);
 const char *crid_display_status_name(uint8_t s);
 
 #ifdef __cplusplus

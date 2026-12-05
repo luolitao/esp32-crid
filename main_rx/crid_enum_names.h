@@ -85,6 +85,24 @@ extern "C" {
     X(ODID_AUTH_NETWORK_REMOTE_ID,       "Network Remote ID",       "network_remote_id") \
     X(ODID_AUTH_SPECIFIC_AUTHENTICATION, "Specific Authentication", "specific_authentication")
 
+/* --- GB 46750 数据项 004：民用无人驾驶航空器分类 ---
+ * 注意：这是按最大起飞重量划分的「分类」(微型~大型)，
+ *       与 ASTM 的 UA Type (固定翼/多旋翼…) 完全不是一个枚举，不能混用。
+ */
+#define GB_UA_CATEGORY_MAP(X) \
+    X(0, "Micro",  "micro",  "微型无人驾驶航空器") \
+    X(1, "Light",  "light",  "轻型无人驾驶航空器") \
+    X(2, "Small",  "small",  "小型无人驾驶航空器") \
+    X(3, "Medium", "medium", "中型无人驾驶航空器") \
+    X(4, "Large",  "large",  "大型无人驾驶航空器")
+
+/* --- GB 46750 数据项 003：民用无人驾驶航空器系统运行类别 --- */
+#define GB_OPERATION_CATEGORY_MAP(X) \
+    X(0, "Undefined", "undefined", "未定义") \
+    X(1, "Open",      "open",      "开放类") \
+    X(2, "Specific",  "specific",  "特定类") \
+    X(3, "Certified", "certified", "审定类")
+
 /* ================================================================
  * 查找函数生成宏
  *
@@ -108,6 +126,35 @@ extern "C" {
     static inline const char *name(uint8_t v) { \
         switch (v) { \
             map(ENUM_CASE_JSON) \
+            default: return default_val; \
+        } \
+    }
+
+/* 4 列映射表专用（值, 英文显示, JSON, 中文描述） */
+#define ENUM_CASE_DISPLAY4(v, d, j, zh) case v: return d;
+#define ENUM_CASE_JSON4(v, d, j, zh)    case v: return j;
+#define ENUM_CASE_ZH4(v, d, j, zh)      case v: return zh;
+
+#define ENUM4_DISPLAY_FN(name, map, default_val) \
+    static inline const char *name(uint8_t v) { \
+        switch (v) { \
+            map(ENUM_CASE_DISPLAY4) \
+            default: return default_val; \
+        } \
+    }
+
+#define ENUM4_JSON_FN(name, map, default_val) \
+    static inline const char *name(uint8_t v) { \
+        switch (v) { \
+            map(ENUM_CASE_JSON4) \
+            default: return default_val; \
+        } \
+    }
+
+#define ENUM4_ZH_FN(name, map, default_val) \
+    static inline const char *name(uint8_t v) { \
+        switch (v) { \
+            map(ENUM_CASE_ZH4) \
             default: return default_val; \
         } \
     }

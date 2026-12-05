@@ -32,6 +32,9 @@ ENUM_DISPLAY_FN(get_height_ref_name,     HEIGHT_REF_MAP, "Unknown")
 ENUM_DISPLAY_FN(get_desc_type_name,      DESC_TYPE_MAP,  "Unknown")
 ENUM_DISPLAY_FN(get_operator_loc_name,   OPERATOR_LOC_MAP, "Unknown")
 ENUM_DISPLAY_FN(get_auth_type_name,      AUTH_TYPE_MAP,  "Unknown")
+ENUM4_ZH_FN(get_gb_ua_category_zh,       GB_UA_CATEGORY_MAP,        "预留")
+ENUM4_DISPLAY_FN(get_gb_ua_category_name, GB_UA_CATEGORY_MAP,       "Reserved")
+ENUM4_ZH_FN(get_gb_operation_category_zh, GB_OPERATION_CATEGORY_MAP, "未定义")
 
 /* ================================================================
  * 显示专用枚举映射 (仅在 display 层使用)
@@ -170,6 +173,14 @@ const char *crid_display_ua_type_name(uint8_t t) {
     return get_ua_type_name(t);
 }
 
+const char *crid_display_id_type_name(uint8_t t) {
+    return get_id_type_name(t);
+}
+
+const char *crid_display_gb_ua_category_name(uint8_t c) {
+    return get_gb_ua_category_name(c);
+}
+
 const char *crid_display_status_name(uint8_t s) {
     return get_status_name(s);
 }
@@ -235,7 +246,15 @@ static void print_basic_id(const uav_track_t *uav) {
     if (uav->basic_id.valid) {
         ESP_LOGI(TAG, "  Basic ID:");
         ESP_LOGI(TAG, "    ID Type: %s", get_id_type_name(uav->basic_id.id_type));
-        ESP_LOGI(TAG, "    UA Type: %s", get_ua_type_name(uav->basic_id.ua_type));
+        if (uav->protocol == RID_PROTOCOL_GB46750) {
+            /* GB 46750 无 ASTM UA Type，机型看数据项 004 分类 */
+            if (uav->gb46750.has_ua_category) {
+                ESP_LOGI(TAG, "    UA Category: %u (%s)", uav->gb46750.ua_category,
+                         get_gb_ua_category_zh(uav->gb46750.ua_category));
+            }
+        } else {
+            ESP_LOGI(TAG, "    UA Type: %s", get_ua_type_name(uav->basic_id.ua_type));
+        }
         ESP_LOGI(TAG, "    UAS ID:  '%s'", uav->basic_id.uas_id);
     }
 
@@ -347,10 +366,12 @@ static void print_gb46750(const uav_track_t *uav) {
         ESP_LOGI(TAG, "    Realname ID:    '%s'", gb->realname_id);
     }
     if (gb->has_operation_category) {
-        ESP_LOGI(TAG, "    Operation Cat:  %u", gb->operation_category);
+        ESP_LOGI(TAG, "    Operation Cat:  %u (%s)", gb->operation_category,
+                 get_gb_operation_category_zh(gb->operation_category));
     }
     if (gb->has_ua_category) {
-        ESP_LOGI(TAG, "    UA Category:    %u", gb->ua_category);
+        ESP_LOGI(TAG, "    UA Category:    %u (%s)", gb->ua_category,
+                 get_gb_ua_category_zh(gb->ua_category));
     }
     if (gb->has_rcs_loc_type) {
         ESP_LOGI(TAG, "    RCS Loc Type:   %u", gb->rcs_loc_type);

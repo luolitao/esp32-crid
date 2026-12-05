@@ -21,6 +21,12 @@
 #include "opendroneid.h"
 #include "crid_json.h"
 #include "crid_display.h"
+#include "crid_enum_names.h"
+
+/* GB 46750 分类 / 运行类别 → 名称（4 列 X-Macro 生成） */
+ENUM4_JSON_FN(s_gb_ua_category_name,        GB_UA_CATEGORY_MAP,        "reserved")
+ENUM4_ZH_FN(s_gb_ua_category_desc,          GB_UA_CATEGORY_MAP,        "预留")
+ENUM4_JSON_FN(s_gb_operation_category_name, GB_OPERATION_CATEGORY_MAP, "undefined")
 
 /* ================================================================
  * 双输出流状态
@@ -324,15 +330,33 @@ static void json_uav_header_impl(const uav_track_t *uav, json_event_type_t evt,
 static void json_uav_basic_id_impl(const uav_track_t *uav, bool is_data) {
     if (uav->basic_id.valid) {
         char escaped[25];
+        char extra[128];
         json_escape_str(escaped, uav->basic_id.uas_id, sizeof(escaped));
-        if (is_data) {
-            DAT_PRINTF(",\"basic_id\":{\"id_type\":\"%s\",\"ua_type\":\"%s\",\"uas_id\":\"%s\"}",
-                   s_id_type_name(uav->basic_id.id_type),
-                   s_ua_type_name(uav->basic_id.ua_type), escaped);
+
+        if (uav->protocol == RID_PROTOCOL_GB46750) {
+            /* GB 46750 没有 ASTM 的 UA Type，只有数据项 004「分类」。
+             * 输出 ua_category / ua_category_name / ua_category_desc，不再用 ua_type。 */
+            const gb46750_data_t *gb = &uav->gb46750;
+            if (gb->has_ua_category) {
+                snprintf(extra, sizeof(extra),
+                         ",\"ua_category\":%u,\"ua_category_name\":\"%s\",\"ua_category_desc\":\"%s\"",
+                         (unsigned)gb->ua_category,
+                         s_gb_ua_category_name(gb->ua_category),
+                         s_gb_ua_category_desc(gb->ua_category));
+            } else {
+                extra[0] = '\0';
+            }
         } else {
-            DBG_PRINTF(",\"basic_id\":{\"id_type\":\"%s\",\"ua_type\":\"%s\",\"uas_id\":\"%s\"}",
-                   s_id_type_name(uav->basic_id.id_type),
-                   s_ua_type_name(uav->basic_id.ua_type), escaped);
+            snprintf(extra, sizeof(extra), ",\"ua_type\":\"%s\"",
+                     s_ua_type_name(uav->basic_id.ua_type));
+        }
+
+        if (is_data) {
+            DAT_PRINTF(",\"basic_id\":{\"id_type\":\"%s\",\"uas_id\":\"%s\"%s}",
+                   s_id_type_name(uav->basic_id.id_type), escaped, extra);
+        } else {
+            DBG_PRINTF(",\"basic_id\":{\"id_type\":\"%s\",\"uas_id\":\"%s\"%s}",
+                   s_id_type_name(uav->basic_id.id_type), escaped, extra);
         }
     } else {
         if (is_data) DAT_PRINTF(",\"basic_id\":null");
@@ -572,7 +596,13 @@ static void json_uav_gb46750_impl(const uav_track_t *uav, bool is_data) {
     GB_FIELD_STR("unique_id", gb->has_unique_id, gb->unique_id);
     GB_FIELD_STR("realname_id", gb->has_realname_flag, gb->realname_id);
     GB_FIELD_INT("operation_category", gb->has_operation_category, gb->operation_category);
+    GB_FIELD_STR("operation_category_name", gb->has_operation_category,
+                 s_gb_operation_category_name(gb->operation_category));
     GB_FIELD_INT("ua_category", gb->has_ua_category, gb->ua_category);
+    GB_FIELD_STR("ua_category_name", gb->has_ua_category,
+                 s_gb_ua_category_name(gb->ua_category));
+    GB_FIELD_STR("ua_category_desc", gb->has_ua_category,
+                 s_gb_ua_category_desc(gb->ua_category));
     GB_FIELD_INT("rcs_loc_type", gb->has_rcs_loc_type, gb->rcs_loc_type);
     GB_FIELD_FLOAT("rcs_latitude", gb->has_rcs_location, gb->rcs_latitude);
     GB_FIELD_FLOAT("rcs_longitude", gb->has_rcs_location, gb->rcs_longitude);

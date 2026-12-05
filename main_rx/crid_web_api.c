@@ -224,14 +224,24 @@ esp_err_t crid_web_api_uav_tracking(httpd_req_t *req)
                 (unsigned long)table[i].msg_count);
 
             if (table[i].basic_id.valid) {
+                char type_buf[96];
+                if (table[i].protocol == RID_PROTOCOL_GB46750 && table[i].gb46750.has_ua_category) {
+                    snprintf(type_buf, sizeof(type_buf),
+                             "\"ua_category\":%u,\"ua_category_name\":\"%s\"",
+                             table[i].gb46750.ua_category,
+                             crid_display_gb_ua_category_name(table[i].gb46750.ua_category));
+                } else {
+                    snprintf(type_buf, sizeof(type_buf), "\"ua_type\":\"%s\"",
+                             crid_display_ua_type_name(table[i].basic_id.ua_type));
+                }
                 off += snprintf(buf + off, sizeof(buf) - off,
                     ",\"basic_id\":{"
                     "\"id_type\":\"%s\","
-                    "\"ua_type\":\"%s\","
+                    "%s,"
                     "\"uas_id\":\"%s\""
                     "}",
-                    crid_display_ua_type_name(table[i].basic_id.id_type),
-                    crid_display_ua_type_name(table[i].basic_id.ua_type),
+                    crid_display_id_type_name(table[i].basic_id.id_type),
+                    type_buf,
                     table[i].basic_id.uas_id);
             }
 
