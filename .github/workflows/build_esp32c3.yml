@@ -33,7 +33,8 @@ jobs:
         run: |
           set -e
           mkdir -p out
-          VER="${GITHUB_REF_NAME}"
+          # 分支名里可能带 /，替换掉以保持文件名合法
+          VER="${GITHUB_REF_NAME//\//-}"
           cp build/crid-c3-full.bin                     "out/crid-esp32c3-${VER}-full.bin"
           cp build/remoteid_scanner.bin                 "out/crid-esp32c3-${VER}-app.bin"
           cp build/bootloader/bootloader.bin            "out/crid-esp32c3-${VER}-bootloader.bin"
