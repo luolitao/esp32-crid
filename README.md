@@ -116,6 +116,30 @@ C3 版本的硬件与配置差异：
 
 > 也可以在 Actions 中手动运行 `Build ESP32-C3 Firmware` 工作流，直接下载合并好的固件（`crid-c3-full.bin`，烧录地址 `0x0`）。
 
+### 4. 编译为 ESP32-C6 扫描端（适配 ESP32-P4 双芯片板）
+
+微雪 ESP32-P4-WIFI6 系列这类「P4 + C6」板子，P4 自身没有射频，Wi-Fi 由板载 ESP32-C6 通过 SDIO 协处理器提供。但乐鑫的 `esp_hosted` 目前**不实现 promiscuous 模式**（`esp_wifi_set_promiscuous` 等 API 在 hosted 中被标为 unsupported，原始 802.11 帧无法上送到 P4），因此扫描功能必须跑在 C6 本体上，P4 只做显示与存储。
+
+```bash
+rm -f sdkconfig
+idf.py -DMAIN_DIR=main_rx -DSDKCONFIG_DEFAULTS="$PWD/sdkconfig.defaults.esp32c6" set-target esp32c6
+idf.py build
+idf.py -p <PORT> flash monitor
+```
+
+C6 版本的差异：
+
+| 项目 | ESP32-C3 | ESP32-C6（P4 板载） |
+| --- | --- | --- |
+| 数据口 | UART1，TX=GPIO4 / RX=GPIO5 | **UART0，TX=GPIO16 / RX=GPIO17**（板载只引出这一组，见 H7 焊盘） |
+| 调试/日志口 | USB Serial/JTAG | **USB Serial/JTAG**（UART0 已让给数据口，模块上通常未引出 USB，属正常） |
+| Flash / 分区表 | 4MB / `partition_c3_4MB.csv` | 同上 |
+| 与 P4 连接 | — | C6 的 U0TXD / U0RXD 接到 P4 的空闲 UART（40PIN 排针上取，如 GPIO22/GPIO21） |
+
+> 烧录板载 C6 需要用它自己的 UART（板上 H7 排针，U0TXD / U0RXD / IO9 + GND），用 USB-TTL 或 ESP-Prog 接上后 `idf.py -p <PORT> flash`。烧写会覆盖微雪的 esp_hosted slave 固件，P4 随之失去 Wi-Fi（仍可用网口）；需要恢复时重新烧回微雪提供的 C6 固件即可。
+>
+> 也可以在 Actions 中手动运行 `Build ESP32-C6 Firmware` 工作流，产物为 `crid-esp32c6-<ref>-full.bin`（烧录地址 `0x0`）。
+
 ---
 
 ## 📊 数据输出与事件系统

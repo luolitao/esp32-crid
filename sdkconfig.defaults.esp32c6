@@ -1,0 +1,19 @@
+# ESP32-C6 默认配置（4MB Flash）
+# 用途：把扫描端跑在 ESP32-C6 上。典型场景是微雪 ESP32-P4-WIFI6 系列开发板——
+#       P4 自身没有射频，Wi-Fi 由板载 ESP32-C6 通过 SDIO 协处理器提供，
+#       但 esp_hosted 不实现 promiscuous（无法抓原始 802.11 帧），
+#       所以嗅探必须跑在 C6 本体上，P4 只做显示/存储。
+#
+# 说明：C6 的 UART0（GPIO16/17，板载只引出这一组）被用作数据口，
+#       控制台因此改走 USB Serial/JTAG，避免日志污染 JSON 数据流。
+
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+
+# 控制台走 USB Serial/JTAG，把 UART0 完整让给数据口
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# 与 C3 共用 4MB 双 OTA 分区表
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partition_table/partition_c3_4MB.csv"
