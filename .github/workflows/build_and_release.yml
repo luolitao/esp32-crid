@@ -7,7 +7,7 @@ name: ESP32 Build and Release (legacy)
 #         - Build ESP32-C6 Firmware
 #         - Build ESP32-P4 Host Firmware
 #       现在改为仅手动触发，避免每次提交/tag 都标红。
-#on:
+on:
   workflow_dispatch:
 
 jobs:
