@@ -1,0 +1,7 @@
+# 通用默认配置（所有目标共用；各目标的专用配置见 sdkconfig.defaults.<target>）
+
+# USB NCM 虚拟网卡（仅 S2/S3/P4 会编译 crid_usb_net.c）。
+# esp_tinyusb 2.x 把 tinyusb_net.h 的整个内容包在 CONFIG_TINYUSB_NET_MODE_NONE 判断里，
+# 默认值就是 NONE，于是 tinyusb_net_config_t / tinyusb_net_send_sync 全部不可见，
+# S3 编译时表现为 "unknown type name 'tinyusb_net_config_t'"。这里显式选上 NCM。
+CONFIG_TINYUSB_NET_MODE_NCM=y
