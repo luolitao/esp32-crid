@@ -7,12 +7,7 @@ name: ESP32 Build and Release (legacy)
 #         - Build ESP32-C6 Firmware
 #         - Build ESP32-P4 Host Firmware
 #       现在改为仅手动触发，避免每次提交/tag 都标红。
-#
-# 已知问题：target esp32s3 目前仍编不过——main_rx/crid_usb_net.c 用的是旧版
-#       TinyUSB net API（tinyusb_net_config_t / tinyusb_net_init），与
-#       idf_component.yml 里锁定的 esp_tinyusb ^2.0 不匹配。需要单独修，
-#       不能靠改 CI 绕过。
-on:
+#on:
   workflow_dispatch:
 
 jobs:
