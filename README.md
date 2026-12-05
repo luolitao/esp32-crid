@@ -140,6 +140,37 @@ C6 版本的差异：
 >
 > 也可以在 Actions 中手动运行 `Build ESP32-C6 Firmware` 工作流，产物为 `crid-esp32c6-<ref>-full.bin`（烧录地址 `0x0`）。
 
+### 5. 编译为 ESP32-P4 显示端（`main_p4`）
+
+P4 侧只负责把 C6 送来的 JSON 行解析成可读日志（后续可接屏幕或 Web 页面）。默认接线：
+
+| 信号 | C6 侧 | P4 侧 |
+| --- | --- | --- |
+| 数据方向 C6 → P4 | U0TXD（GPIO16，H7 焊盘） | **GPIO21**（UART1 RX） |
+| 数据方向 P4 → C6 | U0RXD（GPIO17，H7 焊盘） | **GPIO22**（UART1 TX） |
+| 地 | GND | GND |
+
+三个脚都能在板子 40PIN 排针或 H7 上直接取到，用杜邦线连即可，不需要动电烙铁。P4 的调试口（Type-C 走 CH343P，UART0 GPIO37/38）不受影响。
+
+```bash
+rm -f sdkconfig
+idf.py -DMAIN_DIR=main_p4 set-target esp32p4
+idf.py build
+idf.py -p <PORT> flash monitor
+```
+
+串口输出示例：
+
+```
+[   0.0s] CRID Host (ESP32-P4) - 接收 C6 扫描端的 JSON
+[  12.5s] NEW  AA:BB:CC:DD:EE:FF  rssi=-45  cat=light  id=1581F7FVC256J00D0EFS  (GB 46750)
+[  13.6s] UPD  AA:BB:CC:DD:EE:FF  22.123456, 113.123456  alt=125.3m  h=100.0m  #12  airborne
+[  22.5s] STAT  active=1  parsed=486  bad=0  oversize=0
+             - AA:BB:CC:DD:EE:FF  light  1581F7FVC256J00D0EFS  rssi=-45  frames=486  age=0.2s
+```
+
+> 同一架飞机的位置更新最多每秒打印一条，避免刷屏；解析失败的坏行只计数不打印。
+
 ---
 
 ## 📊 数据输出与事件系统
