@@ -1,0 +1,37 @@
+name: Build ESP32-P4 Host Firmware
+
+# 说明：ESP32-P4 显示端固件（读出板载 C6 扫描端经 UART 送来的 JSON 行）。
+#       仅手动触发，产物作为 workflow artifact 提供。
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-p4:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build host firmware (esp32p4)
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.0.1
+          target: esp32p4
+          path: '.'
+          command: 'idf.py -DMAIN_DIR=main_p4 build'
+
+      - name: Prepare firmware files
+        run: |
+          set -e
+          mkdir -p out
+          VER="${GITHUB_REF_NAME//\//-}"
+          cp build/remoteid_scanner.bin  "out/crid-p4host-${VER}-app.bin"
+          ls -lh out
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32p4-host-firmware
+          path: out/*.bin

@@ -50,11 +50,21 @@
  * 调试/告警/错误/启动信息仍通过 USB CDC (stdout) 输出。
  * ================================================================ */
 
+#if CONFIG_IDF_TARGET_ESP32C6
+/* ESP32-C6 用在微雪 ESP32-P4-WIFI6 这类板子上时，C6 只把 UART0（U0TXD/U0RXD）
+ * 和 IO9 引到焊盘/排针上，GPIO4/5 没有引出，因此数据口直接占用 UART0：
+ *   TX=GPIO16, RX=GPIO17 —— 与 P4 的 UART 对接。
+ * 此时控制台必须让给 USB Serial/JTAG（见 sdkconfig.defaults.esp32c6），
+ * 否则日志会和 JSON 数据流混在同一条线上。 */
+#define UART_DATA_PORT_NUM      UART_NUM_0
+#define UART_DATA_TX_PIN        16
+#define UART_DATA_RX_PIN        17
+#elif CONFIG_IDF_TARGET_ESP32C3
 #define UART_DATA_PORT_NUM      UART_NUM_1
-#if CONFIG_IDF_TARGET_ESP32C3 || CONFIG_IDF_TARGET_ESP32C6
 #define UART_DATA_TX_PIN        4
 #define UART_DATA_RX_PIN        5
 #else
+#define UART_DATA_PORT_NUM      UART_NUM_1
 #define UART_DATA_TX_PIN        17
 #define UART_DATA_RX_PIN        18
 #endif

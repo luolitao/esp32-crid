@@ -1,6 +1,6 @@
 # ESP32 C-RID (Remote ID Scanner & Simulator)
 
-基于 ESP-IDF 6.0.1 的无人机 Remote ID 收发系统，遵循 ASTM F3411-22 / ASD-STAN prEN 4709-002 标准。主要部署在 ESP32-S3，兼容 ESP32-C3 等模组。
+基于 ESP-IDF 6.0.1 的无人机 Remote ID 收发系统，遵循 ASTM F3411-22 / ASD-STAN prEN 4709-002 标准。主要部署在 ESP32-S3，兼容 ESP32-C3 / ESP32-C6；另有一个 ESP32-P4 显示端（`main_p4`），用于「P4 + C6」双芯片板，见根目录 README 第 4、5 节。
 
 ## 功能
 

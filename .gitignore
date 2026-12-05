@@ -1,23 +1,24 @@
+# 本地/编辑器相关
 .codebuddy/
+.vscode/
 archive/
 
-# Build directories
+# 构建产物
 build/
 managed_components/
+out/
+*.qw
+*.bak
 
-# Espressif specific
+# ESP-IDF 本地生成的配置（sdkconfig.defaults* 要纳入版本管理，别忽略）
 sdkconfig
 sdkconfig.old
-sdkconfig.defaults
 
-# IDE
-.vscode/
-.clangd/
+# Python
+__pycache__/
+*.pyc
+tools/.venv/
 
 # OS
 .DS_Store
 Thumbs.db
-
-tools/.venv/
-__pycache__/
-*.pyc

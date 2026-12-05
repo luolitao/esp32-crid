@@ -1,0 +1,41 @@
+name: Build ESP32-C6 Firmware
+
+# 说明：ESP32-C6 扫描端固件（用于微雪 ESP32-P4-WIFI6 系列等 P4 + C6 双芯片板，
+#       C6 本体跑嗅探，P4 通过 UART 读取 JSON 数据流）。
+#       仅手动触发，产物作为 workflow artifact 提供，不打 Release 标签。
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-c6:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build scanner firmware (esp32c6)
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.0.1
+          target: esp32c6
+          path: '.'
+          command: 'idf.py -DMAIN_DIR=main_rx -DSDKCONFIG_DEFAULTS=$PWD/sdkconfig.defaults.esp32c6 build && idf.py merge-bin -o crid-c6-full.bin'
+
+      - name: Prepare firmware files
+        run: |
+          set -e
+          mkdir -p out
+          VER="${GITHUB_REF_NAME//\//-}"
+          cp build/crid-c6-full.bin                     "out/crid-esp32c6-${VER}-full.bin"
+          cp build/remoteid_scanner.bin                 "out/crid-esp32c6-${VER}-app.bin"
+          cp build/bootloader/bootloader.bin            "out/crid-esp32c6-${VER}-bootloader.bin"
+          cp build/partition_table/partition-table.bin  "out/crid-esp32c6-${VER}-partition-table.bin"
+          ls -lh out
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32c6-firmware
+          path: out/*.bin
