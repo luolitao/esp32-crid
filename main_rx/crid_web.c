@@ -133,10 +133,12 @@ static void register_get(httpd_handle_t h, const char *uri,
 
 esp_err_t crid_ota_web_init(void)
 {
-    if (esp_get_free_heap_size() < 100000) {
-        ESP_LOGW(TAG, "Insufficient heap for web server (%d bytes)",
-                 esp_get_free_heap_size());
-        return ESP_FAIL;
+    /* 原来这里要求空闲堆 ≥100KB 才启动，C3 / C6 这类 4MB 无 PSRAM 的芯片
+     * 常态只有 30~60KB，Web 服务直接被挡掉，192.168.4.1 自然打不开。
+     * 现在只告警不拦，能否启动交给 httpd_start() 自己判断。 */
+    uint32_t free_heap = esp_get_free_heap_size();
+    if (free_heap < 40000) {
+        ESP_LOGW(TAG, "Low heap for web server: %lu bytes", (unsigned long)free_heap);
     }
 
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
@@ -144,7 +146,8 @@ esp_err_t crid_ota_web_init(void)
     config.ctrl_port       = 32768;
     config.max_uri_handlers= 12;
     config.max_resp_headers= 8;
-    config.backlog_conn    = 3;
+    config.max_open_sockets= 4;
+    config.backlog_conn    = 2;
     config.lru_purge_enable= true;
 
     esp_err_t err = httpd_start(&g_httpd_handle, &config);
@@ -182,7 +185,8 @@ esp_err_t crid_ota_web_init(void)
     register_get(g_httpd_handle, "/api/scan/stats",
                  crid_web_api_scan_stats);
 
-    ESP_LOGI(TAG, "Web server started on port %d", config.server_port);
+    ESP_LOGI(TAG, "Web server started on port %d (free heap %lu bytes)",
+             config.server_port, (unsigned long)esp_get_free_heap_size());
     return ESP_OK;
 }
 

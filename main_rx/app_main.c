@@ -290,13 +290,15 @@ void app_main(void) {
     esp_event_loop_create_default();
 
     // 4. 初始化 Wi-Fi sniffer
+    //    （S2/S3/P4 保持 NULL 模式；ESP32/C3/C6 在这里顺带把 SoftAP 热点起来，
+    //      SSID 形如 C-RID-XXXX，密码 crid12345，Web 入口 http://192.168.4.1）
     ret = crid_sniffer_init();
     if (ret != ESP_OK) {
         json_error("RID_MAIN", "Sniffer init failed!");
         return;
     }
 
-    // 5. 初始化 USB NCM 网络接口（用于 HTTP 访问）
+    // 5. 初始化 USB NCM 网络接口（仅 S2/S3/P4 有 USB-OTG，用于 HTTP 访问）
 /*ret = crid_usb_net_init();
     if (ret != ESP_OK) {
         json_warning("RID_MAIN", "USB NCM init failed!");
@@ -304,7 +306,7 @@ void app_main(void) {
         json_debug("RID_MAIN", "USB NCM network interface started");
     }
 */ 
-    // 6. 初始化 OTA Web 服务
+    // 6. 初始化 OTA Web 服务（走上面的 SoftAP / USB NCM 任一网络入口）
     ret = crid_ota_web_init();
     if (ret != ESP_OK) {
         json_warning("RID_MAIN", "OTA Web init failed!");

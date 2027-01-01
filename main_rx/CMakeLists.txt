@@ -10,6 +10,7 @@ set(crid_srcs
     crid_json.c
     crid_ota.c
     crid_web.c
+    crid_wifi_ap.c
     crid_web_api.c
 )
 
