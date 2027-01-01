@@ -15,7 +15,7 @@ extern "C" {
 
 /* 版本与构建信息（由编译系统注入） */
 #ifndef CRID_VERSION_STRING
-#define CRID_VERSION_STRING "1.0.0"
+#define CRID_VERSION_STRING "1.1.3"
 #endif
 #ifndef CRID_BUILD_DATE
 #define CRID_BUILD_DATE     __DATE__

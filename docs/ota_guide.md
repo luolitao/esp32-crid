@@ -1,191 +1,69 @@
-# ESP32 C-RID OTA 功能详细说明
+# C-RID 接收端 Web 状态页与 OTA 说明
 
-## 概述
+> 本文档描述的是 **RX（接收端）固件当前实际实现的行为**。
+> 早期版本里写过的「admin/esp32ota 基础认证」「MD5 校验」在代码中并未实现（`crid_ota_set_expected_md5()` 是空实现），本文已按现状修正。
 
-ESP32 C-RID 项目提供了增强版的OTA（Over-The-Air）固件更新功能，允许用户通过Web界面远程更新设备固件，而无需物理连接串口。该功能包含了安全认证、进度跟踪、固件校验等多项增强特性。
+## 1. 网络入口
 
-## 功能特性
+HTTP 服务固定监听 80 端口，但「怎么连到设备」取决于芯片：
 
-### 1. Web界面升级
-- 提供友好的Web界面用于固件上传
-- 实时显示升级进度和状态
-- 支持常见的.bin固件文件格式
+| 芯片 | 网络入口 | 浏览器地址 |
+| --- | --- | --- |
+| ESP32-S3 / ESP32-S2 / ESP32-P4 | USB NCM 虚拟网卡（`crid_usb_net.c`），插上 USB 后主机多出一张网卡，DHCP 分配 `192.168.7.x` | `http://192.168.7.1` |
+| ESP32 / ESP32-C3 / ESP32-C6 | 设备自带热点 SoftAP（`crid_wifi_ap.c`），SSID `C-RID-XXXX`，密码 `crid12345`，DHCP 分配 `192.168.4.x` | `http://192.168.4.1` |
 
-### 2. 安全认证
-- 基础认证保护OTA接口
-- 默认用户名：`admin`
-- 默认密码：`esp32ota`
+要点：
 
-### 3. 进度跟踪
-- 实时显示固件上传进度
-- 提供JSON API接口获取进度信息
-- 清晰的状态指示（空闲、开始、进行中、完成、失败）
+- 热点开在扫描信道（`FIXED_CHANNEL`，默认 6）上，和 promiscuous 嗅探共存；热点自己发出的 Beacon 在嗅探回调里按本机 MAC 过滤，不计入扫描统计。
+- 热点最多 2 个客户端，节省内存。
+- 页面与接口**没有认证**：连上热点/网卡的人都能访问和刷机。现场使用时不要把它当公网服务。
 
-### 4. 固件校验
-- 支持MD5校验确保固件完整性
-- 自动验证固件签名
-- 防止损坏或恶意固件更新
+## 2. 页面与接口
 
-### 5. 错误处理
-- 完善的错误提示机制
-- 自动回滚功能
-- 详细的错误日志记录
+| 路径 | 说明 |
+| --- | --- |
+| `GET /` | 状态页：芯片、Flash、堆、版本、运行时长，以及固件上传表单 |
+| `GET /api/system/info` | 芯片型号/版本/Flash/堆 |
+| `GET /api/system/status` | 系统 + OTA 汇总 |
+| `GET /api/device/status` | 运行时长、Wi-Fi SSID/RSSI（AP 模式返回热点名）、堆 |
+| `GET /api/scan/stats` | 扫描统计：总帧数、管理帧、RID 检出、队列溢出、beacon 数 |
+| `GET /api/uav/tracking` | 当前追踪到的无人机列表 |
+| `GET /api/network/status` | 当前网口的 IP / 网关 / 掩码（AP 模式取 `WIFI_AP_DEF`） |
+| `GET /api/ota/progress` | OTA 状态与进度 |
+| `POST /ota` | `multipart/form-data` 上传 `.bin`，字段名 `firmware` |
 
-## 使用方法
+## 3. OTA 流程
 
-### 1. 启动OTA服务
-OTA服务会在设备启动时自动初始化：
+1. 设备启动时 `crid_ota_web_init()` 起 HTTP 服务（堆不足只告警，不再直接失败）。
+2. 浏览器把 `.bin` POST 到 `/ota`，固件写入 `ota_0` / `ota_1` 中当前未运行的那个分区。
+3. 写完后 `esp_ota_set_boot_partition()` 切启动分区，2 秒后 `esp_restart()`。
+4. 新固件若启动失败，可再用串口烧写 `full.bin` 回滚（`esptool.py ... write_flash 0x0 crid-*.bin`）。
 
-```c
-// 在主程序中初始化OTA服务
-esp_err_t err = crid_ota_web_init();
-if (err != ESP_OK) {
-    ESP_LOGE(TAG, "Failed to initialize OTA web server: %s", esp_err_to_name(err));
-    return;
-}
+分区表：`partition_table/partition_c3_4MB.csv`，`ota_0` / `ota_1` 各 1792KB，APP 超过这个大小就传不上去。
+
+## 4. 排障
+
+串口（C3 走 USB Serial/JTAG，115200）正常应出现：
+
+```
+I (xxx) C-RID AP: SoftAP "C-RID-3A5C" (pass crid12345) on channel 6, web: http://192.168.4.1
+I (xxx) C-RID Web: Web server started on port 80 (free heap xxxxx bytes)
+I (xxx) C-RID AP: station joined: xx:xx:xx:xx:xx:xx     ← 手机连上热点时
 ```
 
-### 2. 访问Web界面
-1. 连接到设备创建的WiFi热点
-2. 在浏览器中访问 `http://192.168.4.1`
-3. 输入认证信息（默认：admin/esp32ota）
-4. 选择固件文件并点击上传
+| 现象 | 排查 |
+| --- | --- |
+| 连不上热点 | 确认串口有 `SoftAP` 那行；没有就是 Wi-Fi 初始化失败，看上面的 error JSON |
+| 抢到 IP 但 `192.168.4.1` 打不开 | 手机是否「移动数据优先」，先关蜂窝数据；地址带斜杠 `http://192.168.4.1/` 再试 |
+| 网页能开但接口 500 | 堆不足：`GET /api/system/info` 看 `free_heap`，低于 20KB 时上传会失败 |
+| 上传到 100% 但没重启 | 看是否 `esp_ota_end` 报 `ESP_ERR_OTA_VALIDATE_FAILED`（固件和芯片型号不匹配） |
 
-### 3. 监控升级状态
-可以通过API接口监控升级状态：
+## 5. 相关源码
 
-```c
-// 检查OTA是否正在进行
-if (crid_ota_is_in_progress()) {
-    int progress = crid_ota_get_progress();
-    printf("OTA进度: %d%%\n", progress);
-}
-
-// 获取当前状态
-ota_state_t state = crid_ota_get_state();
-switch (state) {
-    case OTA_IDLE:
-        printf("OTA空闲\n");
-        break;
-    case OTA_IN_PROGRESS:
-        printf("OTA进行中\n");
-        break;
-    // ... 其他状态
-}
-```
-
-## API参考
-
-### 函数列表
-
-#### `esp_err_t crid_ota_web_init(void)`
-初始化OTA Web服务
-
-**返回值**：
-- `ESP_OK`：成功
-- 其他：失败
-
-#### `void crid_ota_web_deinit(void)`
-反初始化OTA Web服务
-
-#### `bool crid_ota_is_in_progress(void)`
-检查OTA是否正在进行
-
-**返回值**：
-- `true`：正在进行
-- `false`：未进行
-
-#### `int crid_ota_get_progress(void)`
-获取OTA更新进度百分比
-
-**返回值**：
-- 进度百分比 (0-100)
-
-#### `ota_state_t crid_ota_get_state(void)`
-获取当前OTA状态
-
-**返回值**：
-- OTA状态枚举值
-
-#### `const char* crid_ota_get_last_error(void)`
-获取最后一次错误信息
-
-**返回值**：
-- 错误信息字符串
-
-#### `void crid_ota_set_expected_md5(const uint8_t *md5)`
-设置预期的MD5校验值用于固件验证
-
-**参数**：
-- `md5`：16字节的MD5哈希值，如果为NULL则禁用校验
-
-## 固件校验
-
-为了提高安全性，可以启用固件校验功能：
-
-### 1. 生成MD5校验值
-使用提供的工具脚本生成固件的MD5校验值：
-
-```bash
-python3 tools/ota_util.py firmware.bin
-```
-
-### 2. 在代码中设置校验值
-```c
-// 示例MD5值（实际使用时应替换为真实值）
-static const uint8_t firmware_md5[16] = {
-    0xd4, 0x1d, 0x8c, 0xd9, 0x8f, 0x00, 0xb2, 0x04,
-    0xe9, 0x80, 0x09, 0x98, 0xec, 0xf8, 0x42, 0x7e
-};
-
-// 启用MD5校验
-crid_ota_set_expected_md5(firmware_md5);
-```
-
-## 安全考虑
-
-### 1. 认证信息
-建议在生产环境中修改默认的认证信息：
-
-```c
-// 在crid_ota_web.c中修改
-#define OTA_USERNAME "your_username"
-#define OTA_PASSWORD "your_secure_password"
-```
-
-### 2. 网络安全
-- 建议在受信任的网络环境中使用OTA功能
-- 可以结合HTTPS或其他加密方案进一步增强安全性
-
-### 3. 固件验证
-- 强烈建议启用固件校验功能
-- 定期更新固件以修复安全漏洞
-
-## 故障排除
-
-### 常见问题
-
-1. **无法访问Web界面**
-   - 确认设备已正确启动WiFi热点
-   - 检查网络连接是否正常
-   - 确认设备IP地址（通常是192.168.4.1）
-
-2. **认证失败**
-   - 确认输入的用户名和密码正确
-   - 检查是否有大小写错误
-
-3. **上传失败**
-   - 确认固件文件格式正确（.bin）
-   - 检查设备存储空间是否充足
-   - 查看错误日志获取详细信息
-
-### 日志查看
-通过串口监视器查看设备日志可以获得更多调试信息：
-
-```bash
-idf.py monitor
-```
-
-## 示例代码
-
-请参考 `examples/ota_usage_example.c` 文件获取完整的使用示例。
+| 文件 | 作用 |
+| --- | --- |
+| `main_rx/crid_wifi_ap.c` | SoftAP 热点（SSID/密码/信道/事件日志） |
+| `main_rx/crid_web.c` | HTTP 服务启动、路由注册、根页面 |
+| `main_rx/crid_web_api.c` | `/api/*` JSON 处理器 |
+| `main_rx/crid_ota.c` | OTA 上传与分区切换 |
+| `main_rx/crid_usb_net.c` | USB NCM 网卡（仅 S2/S3/P4 参与编译） |

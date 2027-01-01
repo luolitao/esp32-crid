@@ -20,6 +20,7 @@
 #include "freertos/task.h"
 #include "crid_sniffer.h"
 #include "crid_json.h"
+#include "crid_wifi_ap.h"
 #include "opendroneid.h"
 
 /* ================================================================
@@ -76,6 +77,10 @@ static void wifi_sniffer_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
     if (actual_len < 36) return;
 
     wifi_mac_hdr_t *hdr = (wifi_mac_hdr_t *)pkt->payload;
+
+    /* 热点开着扫描时，本机 AP 自己发的 Beacon/数据帧也会进回调，直接丢掉，
+     * 否则 beacon 统计会被自己刷爆（也避免把自己的 SSID 当目标）。 */
+    if (crid_wifi_ap_is_own_mac(hdr->addr2)) return;
 
     uint8_t type_field = (hdr->frame_ctrl & 0x0C) >> 2;
     uint8_t subtype    = (hdr->frame_ctrl & 0xF0) >> 4;
@@ -240,11 +245,23 @@ esp_err_t crid_sniffer_init(void) {
         return ret;
     }
 
-    ret = esp_wifi_set_mode(WIFI_MODE_NULL);
-    if (ret != ESP_OK) {
-        snprintf(err, sizeof(err), "Wi-Fi mode failed: %s", esp_err_to_name(ret));
-        json_error("RID_SNIFF", err);
-        return ret;
+    /* 网络入口按芯片区分：
+     *   - S2 / S3 / P4：没有 AP，Web 走 USB NCM 网卡（保持 NULL 模式，仅嗅探）
+     *   - ESP32 / C3 / C6：开 SoftAP（192.168.4.1），浏览器连热点看页面 */
+    if (crid_wifi_ap_supported()) {
+        ret = crid_wifi_ap_prepare();
+        if (ret != ESP_OK) {
+            snprintf(err, sizeof(err), "SoftAP prepare failed: %s", esp_err_to_name(ret));
+            json_error("RID_SNIFF", err);
+            return ret;
+        }
+    } else {
+        ret = esp_wifi_set_mode(WIFI_MODE_NULL);
+        if (ret != ESP_OK) {
+            snprintf(err, sizeof(err), "Wi-Fi mode failed: %s", esp_err_to_name(ret));
+            json_error("RID_SNIFF", err);
+            return ret;
+        }
     }
 
     ret = esp_wifi_start();
@@ -252,6 +269,10 @@ esp_err_t crid_sniffer_init(void) {
         snprintf(err, sizeof(err), "Wi-Fi start failed: %s", esp_err_to_name(ret));
         json_error("RID_SNIFF", err);
         return ret;
+    }
+
+    if (crid_wifi_ap_supported()) {
+        crid_wifi_ap_report();
     }
 
     esp_wifi_set_promiscuous_rx_cb(wifi_sniffer_cb);

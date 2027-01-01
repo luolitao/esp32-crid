@@ -125,6 +125,7 @@ C3 版本的硬件与配置差异：
 | Flash | 8MB | 4MB |
 | 分区表 | `factory` 1MB | `ota_0` / `ota_1` 各 1792KB |
 | USB NCM 网卡 | 支持（TinyUSB） | 不支持（C3 无 USB-OTG，已自动关闭） |
+| Web 入口 | USB NCM 网卡 `192.168.7.1` | **设备自带热点** `C-RID-XXXX`（密码 `crid12345`）→ `http://192.168.4.1` |
 
 > 也可以在 Actions 中手动运行 `Build ESP32-C3 Firmware` 工作流，直接下载合并好的固件（`crid-c3-full.bin`，烧录地址 `0x0`）。
 
@@ -282,49 +283,42 @@ python3 tools/esp32monitor.py -p /dev/tty.usbserial-A5069RR4 -m static
 
 ---
 
-## 🌐 Web OTA 更新功能
+## 🌐 Web 状态页与 OTA 更新
 
-本项目支持通过Web界面进行固件升级，无需串口连接。OTA功能具有以下特性：
+RX 固件内置 HTTP 服务（端口 80）：可以在浏览器里查看设备状态、扫描统计、无人机追踪列表，也可以直接上传 `.bin` 做 OTA，不用连串口。
 
-### 核心功能
-- **Web界面升级**：通过浏览器上传固件文件完成升级
-- **进度跟踪**：实时显示升级进度
-- **固件校验**：支持MD5校验确保固件完整性
-- **安全认证**：基础认证保护OTA接口
-- **错误处理**：完善的错误提示和恢复机制
+### 访问地址（按芯片区分）
 
-### 使用方法
+| 芯片 | 网络入口 | 地址 |
+| --- | --- | --- |
+| ESP32-S3 / S2 / P4 | USB NCM 网卡（插上 USB 后系统多出一张网卡，DHCP 自动分配 IP） | `http://192.168.7.1` |
+| ESP32 / ESP32-C3 / ESP32-C6 | 设备自带热点 SoftAP（无 USB-OTG，走不了 NCM） | 连 `C-RID-XXXX`，密码 `crid12345` → `http://192.168.4.1` |
 
-1. 启动设备后，它会自动创建一个WiFi热点
-2. 连接到该热点
-3. 在浏览器中访问 `http://192.168.4.1` 
-4. 输入用户名(admin)和密码(esp32ota)进行认证
-5. 选择要上传的固件文件(.bin格式)
-6. 点击上传按钮开始升级
+- SSID 里的 `XXXX` 是 Wi-Fi MAC 末两字节，同场多台设备不会重名，串口日志里会打印完整 SSID 与 IP。
+- 热点和扫描同时工作在信道 6（`FIXED_CHANNEL`）；设备自己发出的帧在嗅探回调里按本机 MAC 过滤，不会污染 beacon 统计。
+- 热点最多允许 2 个客户端（手机 + 笔记本够用），省内存。
+- 页面**没有登录认证**（早期文档写的 admin/esp32ota 认证并未实现），谁连上热点谁就能访问和 OTA，现场使用注意别把固件接口暴露给无关人员。
 
-### 技术细节
+### 页面与接口
 
-- **默认端口**：80
-- **认证信息**：用户名 `admin`，密码 `esp32ota`
-- **支持格式**：.bin固件文件
-- **安全特性**：MD5校验、基础认证、固件验证
+- `/`：状态页（芯片/Flash/堆/版本/运行时长 + OTA 上传表单）
+- `/api/system/info`、`/api/system/status`、`/api/device/status`
+- `/api/scan/stats`、`/api/uav/tracking`、`/api/network/status`、`/api/ota/progress`
+- `POST /ota`：`multipart/form-data` 上传固件，写完后设备自动重启（`ota_0` / `ota_1` 交替）
 
-### 固件校验
+### 排障要点
 
-为了确保固件安全性，可以启用MD5校验功能：
+串口（C3 走 USB Serial/JTAG，115200）应该能看到这几行，缺哪一行就说明卡在哪一步：
 
-1. 使用工具脚本生成固件MD5：
-   ```bash
-   python3 tools/ota_util.py firmware.bin
-   ```
+```
+I (xxx) C-RID AP: SoftAP "C-RID-3A5C" (pass crid12345) on channel 6, web: http://192.168.4.1
+I (xxx) C-RID Web: Web server started on port 80 (free heap xxxxx bytes)
+I (xxx) C-RID AP: station joined: xx:xx:xx:xx:xx:xx
+```
 
-2. 在代码中设置期望的MD5值：
-   ```c
-   uint8_t expected_md5[16] = { /* MD5 bytes */ };
-   crid_ota_set_expected_md5(expected_md5);
-   ```
-
-该功能使设备维护更加便捷，特别适用于远程部署的场景。
+- 没有 `SoftAP` 那行：芯片是 S2/S3/P4（本来就不开热点），或者 Wi-Fi 初始化失败。
+- 没有 `Web server started` 那行：看紧跟着的错误码，`ESP_ERR_HTTPD_ALLOC_MEM` 表示堆不够（关掉别的任务或换更大堆的配置）。
+- 有 `station joined` 但网页打不开：先确认手机没走「流量优先」，再试 `http://192.168.4.1/` 带斜杠访问。
 
 ---
 ## 📋 GB 46750-2025 协议支持
